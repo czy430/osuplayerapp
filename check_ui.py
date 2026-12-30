@@ -19,7 +19,7 @@ with ZipFile(root/('release/osu-player-release.apk' if '--release' in sys.argv e
         asset='assets/'+name
         assert asset in entries and apk.read(entries[asset])==(root/asset).read_bytes(),asset
 mock = """
-window.Phone={host:()=>'',stage:()=>{},select:(rows,i)=>{window.selected=JSON.parse(rows)[i].id},
+window.Phone={libraryOptions:()=>JSON.stringify({autoOffset:15}),host:()=>'',stage:()=>{},select:(rows,i)=>{window.selected=JSON.parse(rows)[i].id},
  preferences:(...args)=>window.prefs=args,command:act=>window.action=act,disconnect:()=>{},connect:()=>{},seek:ms=>window.sought=ms,speed:r=>window.boosted=r,saveOptions:s=>window.saved=JSON.parse(s)}
 window.fetch=async path=>({ok:true,json:async()=>path==='/library'?
  Array.from({length:8000},(_,i)=>({id:String(i+1),Title:'Song '+i,Artist:'Artist',hasStandard:true})):
@@ -35,6 +35,9 @@ check = """
  $('search').value='Song 999';filter()
  $('space').firstChild.click()
  check(window.selected==='1000','search')
+ check(autoOffset===15&&$('offset').value==='15','restore calibration')
+ $('offset').value=0;$('offset').oninput();$('offset').onchange()
+ check(saved.autoOffset===0,'clear calibration')
  sync(['1000',2000,50000,false,false,''])
  await cinema()
  check(mode==='Cinema'&&!stage.hidden&&movie.hidden,'cinema')
@@ -69,6 +72,7 @@ check = """
  check(position()===1550,'positive calibration')
  $('offset').value=-30;$('offset').oninput()
  check(position()===1470,'negative calibration')
+ $('offset').onchange();check(saved.autoOffset===-30,'persist calibration')
  render(400)
  back()
  check(stage.hidden&&position()===1500,'exit and restore clock')

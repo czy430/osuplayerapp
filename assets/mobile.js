@@ -450,12 +450,12 @@ $('list').onscroll=()=>rows(true)
 window.onresize=()=>{rows(true);if(current)marquee($('title'),current.t)}
 const offsetControl=$('offset')
 let mixClock=null,changeRate=null
-let autoOffset=Phone.offset?.()||0,stopHits=null,resetHits=null
+let autoOffset=Math.max(-300,Math.min(300,Number(options.autoOffset)||0)),stopHits=null,resetHits=null
 offsetControl.value=autoOffset
 function showOffset(){ $('offsetLabel').textContent=(autoOffset>0?'+':'')+autoOffset+' ms' }
 showOffset()
 offsetControl.oninput=()=>{autoOffset=+offsetControl.value;showOffset()}
-offsetControl.onchange=()=>Phone.setOffset(autoOffset)
+offsetControl.onchange=()=>{options.autoOffset=autoOffset;saveOptions()}
 let target='',loading=false,videoURL=null
 function select(song,mixed=false,base=0){
  if(!song)return

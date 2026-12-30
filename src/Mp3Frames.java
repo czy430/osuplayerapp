@@ -49,8 +49,25 @@ final class Mp3Frames {
             if(((next^h)&0xfffefc00)!=0)return null;
             pos+=frame+((next>>>9)&1);
         }
-        return new Mp3Frames(start+first,bytes-first);
+        // Removing Info also hides the gapless tag. Keep its time origin even
+        // though the native decoder sees only the raw MPEG audio frames.
+        int encoder=info+116+((word(b,info+4)&8)!=0?4:0);
+        int lead=0;
+        if(encoder+24<=first){
+            int tag=word(b,encoder);
+            if(tag==0x4c414d45||tag==0x4c617663){ // LAME / Lavc
+                int delay=((b[encoder+21]&255)<<4)|((b[encoder+22]&255)>>>4);
+                int padding=((b[encoder+22]&15)<<8)|(b[encoder+23]&255);
+                // Layer III synthesis adds 528 samples plus one alignment sample.
+                if(delay>0&&delay<=3000&&padding>=529&&padding<=3000)
+                    lead=Math.round((delay+529)*1000f/RATES[rate]);
+            }
+        }
+        return new Mp3Frames(start+first,bytes-first,lead);
     }
     final long offset,length;
-    private Mp3Frames(long offset,long length){this.offset=offset;this.length=length;}
+    final int leadMs;
+    private Mp3Frames(long offset,long length,int leadMs){
+        this.offset=offset;this.length=length;this.leadMs=leadMs;
+    }
 }

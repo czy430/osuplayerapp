@@ -70,7 +70,7 @@ public class Probe {
         // A large ID3 tag and a coarse Info TOC must not affect CBR seeking.
         try(Remote.Audio song=saved.new Audio("cbr")){
             song.prepareStream();
-            if(song.getSize()!=384*2000)throw new AssertionError("CBR length");
+            if(song.leadMs()!=23||song.getSize()!=384*2000)throw new AssertionError("CBR length");
             for(int pos:new int[]{0,160000,480000,160000,900,767990}){
                 int n=song.readAt(pos,data,0,data.length);
                 if(n<=0||pos+n>song.getSize())throw new AssertionError("CBR bounds");
@@ -81,10 +81,18 @@ public class Probe {
             }
             if(song.readAt(song.getSize(),data,0,1)!=-1)throw new AssertionError("CBR EOF");
         }
+        for(String id:new String[]{"lavc","untagged","invalid"}){
+            try(Remote.Audio song=saved.new Audio(id)){
+                song.prepareStream();
+                int expected=id.equals("lavc")?25:0;
+                if(song.leadMs()!=expected||song.getSize()==song.size)
+                    throw new AssertionError("MP3 gapless metadata "+id);
+            }
+        }
         for(String id:new String[]{"xing","broken","variable"}){
             try(Remote.Audio song=saved.new Audio(id)){
                 song.prepareStream();
-                if(song.getSize()!=song.size)throw new AssertionError("unexpected CBR "+id);
+                if(song.leadMs()!=0||song.getSize()!=song.size)throw new AssertionError("unexpected CBR "+id);
             }
         }
         System.out.println("ORDER PIN PAIR RECONNECT RANGE CACHE MP3 PASS");
@@ -115,12 +123,34 @@ public class WebResourceResponse {
         payload=bytearray(bytes(range(256))*3000)
         for at in range(0,len(payload),384):
             payload[at:at+4]=head
-        for name in ('cbr','xing','broken','variable'):
+        for name in ('cbr','xing','broken','variable','lavc','untagged','invalid'):
             header=bytearray(384)
             header[:4]=head
             struct.pack_into('>4sIII',header,36,b'Xing' if name=='xing' else b'Info',
                              15,2000,384*2001+(100 if name=='broken' else 0))
+            # LAME-compatible extension follows the optional quality field.
+            header[156:160]=b'LAME'
+            header[177:180]=bytes.fromhex('240240')  # 576 sample encoder delay and padding
             body=payload.copy()
+            if name=='untagged':
+                header[156:160]=bytes(4)
+            if name=='invalid':
+                header[177:180]=bytes.fromhex('ffffff')
+            if name=='lavc':
+                # 44.1 kHz, 192 kbps, padded frames, no quality field.
+                frame=bytes.fromhex('fffbb044')
+                header=bytearray(626)
+                header[:4]=frame
+                size=round(2000*144000*192/44100)
+                struct.pack_into('>4sIII',header,36,b'Info',7,2000,size+626)
+                header[152:156]=b'Lavc'
+                header[173:176]=bytes.fromhex('24024b')
+                body=bytearray(size)
+                for j in range(2000):
+                    at=round(j*144000*192/44100)
+                    body[at:at+4]=frame
+                    if round((j+1)*144000*192/44100)-at==627:
+                        body[at+2]|=2
             if name=='variable':
                 body[386]=0xb4
             track=d/(name+'.mp3')

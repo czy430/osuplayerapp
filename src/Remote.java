@@ -155,6 +155,7 @@ final class Remote {
             }finally{c.disconnect();}
         }
         private Mp3Frames frames;
+        int leadMs(){return frames==null?0:frames.leadMs;}
         void prepareStream() throws IOException {
             if(local==null)frames=Mp3Frames.detect(this::readRaw,size);
         }

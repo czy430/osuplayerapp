@@ -190,13 +190,18 @@ public final class Main extends Activity {
                 runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("cacheSize("+bytes+")",null);});
             });
         }
-        @JavascriptInterface public String libraryOptions(){return prefs.getString("libraryOptions","{}");}
-        @JavascriptInterface public void saveOptions(String json){
-            if(json.length()<4000000)prefs.edit().putString("libraryOptions",json).apply();
+        @JavascriptInterface public String libraryOptions(){
+            String saved=prefs.getString("libraryOptions","{}");
+            if(!prefs.contains("autoOffset"))return saved;
+            // Read the pre-0.3.5 calibration until the full settings are saved.
+            try{
+                JSONObject options=new JSONObject(saved);
+                options.put("autoOffset",prefs.getInt("autoOffset",0));
+                return options.toString();
+            }catch(JSONException invalid){return saved;}
         }
-        @JavascriptInterface public int offset(){return prefs.getInt("autoOffset",0);}
-        @JavascriptInterface public void setOffset(int ms){
-            prefs.edit().putInt("autoOffset",Math.max(-300,Math.min(300,ms))).apply();
+        @JavascriptInterface public void saveOptions(String json){
+            if(json.length()<4000000)prefs.edit().putString("libraryOptions",json).remove("autoOffset").apply();
         }
         @JavascriptInterface public String host(){return prefs.getString("host","");}
         @JavascriptInterface public boolean paired(){return prefs.contains("secret");}

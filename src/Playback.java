@@ -141,8 +141,10 @@ public final class Playback extends Service {
         Intent i=new Intent(this,Playback.class).setAction(action);
         return new Notification.Action.Builder(icon,name,PendingIntent.getService(this,0,i,PendingIntent.FLAG_IMMUTABLE)).build();
     }
-    int time(){return ready?Math.max(0,player.getCurrentPosition()):0;}
-    int duration(){return ready?Math.max(0,player.getDuration()):0;}
+    // The MediaSession, WebView and hit scheduler use trimmed song time.
+    // Convert in media milliseconds, before playback-rate extrapolation.
+    int time(){return ready?Math.max(0,player.getCurrentPosition()-source.leadMs()):0;}
+    int duration(){return ready?Math.max(0,player.getDuration()-source.leadMs()):0;}
     boolean running(){return ready&&player.isPlaying();}
     String clock(){
         boolean moving=!seeking&&running();
@@ -150,7 +152,7 @@ public final class Playback extends Service {
         if(moving){
             MediaTimestamp ts=player.getTimestamp();
             if(ts!=null&&ts.getAnchorMediaTimeUs()>=0&&ts.getMediaClockRate()>0){
-                double projected=ts.getAnchorMediaTimeUs()/1000.0+
+                double projected=ts.getAnchorMediaTimeUs()/1000.0-source.leadMs()+
                     (System.nanoTime()-ts.getAnchorSystemNanoTime())/1e6*ts.getMediaClockRate();
                 // Some decoders briefly report the old anchor after a seek.
                 if(Math.abs(projected-position)<200)position=Math.max(0,projected);
@@ -265,7 +267,8 @@ public final class Playback extends Service {
         if(!ready)return;
         seeking=true;
         revision++;
-        player.seekTo(Math.max(0,Math.min(duration(),t)),MediaPlayer.SEEK_CLOSEST);
+        // Seeking to zero must retain the first frame for decoder priming.
+        player.seekTo(t<=0?0:Math.min(duration(),t)+source.leadMs(),MediaPlayer.SEEK_CLOSEST);
     }
     void stopMusic(){
         release();auto=mixed=false;want=started=false;id="";error="";

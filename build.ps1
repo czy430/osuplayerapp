@@ -28,6 +28,8 @@ if($DesktopRoot){
 }
 Invoke-BuildStep "$tools\aapt2.exe" compile --dir res -o build\res.zip
 Invoke-BuildStep "$tools\aapt2.exe" link -I $platform --manifest $manifest -o build\base.apk build\res.zip
+# Avoid packaging classes left behind by renamed or deleted sources.
+Get-ChildItem -LiteralPath build/classes -File -Recurse -Filter '*.class' | Remove-Item
 $files=(Get-ChildItem src\*.java).FullName
 Invoke-BuildStep javac -encoding UTF-8 --release 8 -classpath $platform -d build\classes @files
 Invoke-BuildStep jar cf build\code.jar -C build\classes .
