@@ -1,8 +1,8 @@
-# osu!player Android · 0.3.2
+# osu!player Android · 0.3.3
 
 在手机上搜索和播放电脑的 osu! 曲库。电脑提供歌曲、歌单和谱面，手机独立控制播放，支持后台听歌、Cinema 和 Standard Auto。
 
-**[下载正式签名 APK](https://github.com/czy430/osuplayerapp/releases/download/v0.3.2/osu-player-android-v0.3.2.apk)** · [配套 Windows v1.1.3](https://github.com/czy430/osuplayer/releases/tag/v1.1.3) · [更新说明](docs/releases/v0.3.2.md) · [真机测试](docs/HONOR-80-GT-v0.3.2.md) · [开发与签名](docs/development.md)
+**[下载 v0.3.3 正式签名 APK](https://github.com/czy430/osuplayerapp/releases/download/v0.3.3/osu-player-android-v0.3.3.apk)** · [配套 Windows v1.1.4](https://github.com/czy430/osuplayer/releases/tag/v1.1.4) · [v0.3.3 更新说明](docs/releases/v0.3.3.md) · [真机测试](docs/HONOR-80-GT-Auto-sync-v0.3.3.md) · [开发与签名](docs/development.md)
 
 需要 Android 9 或更高版本，建议更新 Android System WebView。首次使用请先在电脑上完成建库，再按下方步骤配对。
 
@@ -13,6 +13,10 @@
 「随机换歌」从当前筛选结果中选一首。底部左侧切换列表循环、单曲循环、随机播放。右侧调整 0.5～2 倍速、±12 半音或随速变调，只影响普通播放和 Cinema。Auto 播放速度仍由 Mod 控制。
 
 在「设置 → Auto」中分别开关视频和故事板，调整光标大小。首次播放动态画面先缓存视频、故事板指令和图片，后续优先从本机读取。默认缓存上限 1.5 GiB，空间不足时可能缺少部分画面。可在「设置 → 本地缓存」清理。仍需连接电脑播放歌曲。
+
+## v0.3.3 Auto 击打音
+
+跳转或恢复时从音乐的实际起播位置开始安排击打音。已经经过的音符不再补播，正好位于起点的音符保留。详见 [HONOR 80 GT 对照测试](docs/HONOR-80-GT-Auto-sync-v0.3.3.md)。
 
 ## v0.3.2 视频与故事板
 

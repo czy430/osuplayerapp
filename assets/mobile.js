@@ -826,7 +826,18 @@ async function auto(song,key,map){
   const previousGeneration=clock[7]??-1
   let cursor=0,reset=true,source=null,origin=null,enabled=false
   const pending=new Map()
-  let transition=null
+  let transition=null,sourceStart=null
+  // Include a hit exactly on the new boundary, even for fractional slider ticks.
+  function firstHit(media){
+   const boundary=media+autoOffset
+   let lo=0,hi=events.length
+   while(lo<hi){
+    const mid=(lo+hi)>>>1
+    if(events[mid].t<boundary)lo=mid+1
+    else hi=mid
+   }
+   return lo
+  }
   function outputTime(){
    const ts=audio.getOutputTimestamp?.()
    const estimate=ts?.performanceTime>0?ts.contextTime+(performance.now()-ts.performanceTime)/1000:NaN
@@ -845,8 +856,9 @@ async function auto(song,key,map){
   changeRate=(before,after)=>{
    const now=audio.currentTime
    if(source){
-    transition={origin,rate:before,at:now}
-    origin=now-(now-origin)*before/after
+    const at=Math.max(now,sourceStart.when)
+    transition={origin,rate:before,at}
+    origin=at-(at-origin)*before/after
     source.playbackRate.setValueAtTime(after,now)
    }
    // Preserve playing tails. Requeue future hits against the new music clock.
@@ -854,13 +866,15 @@ async function auto(song,key,map){
     if(start>now){node.stop();node.disconnect();pending.delete(node)}
    }
    const media=source?timeline(now):nativeTime()+(now-outputTime())*1000*after
-   cursor=AutoRender.upper(events,media+autoOffset)
+   cursor=source&&now<sourceStart.when
+    ?firstHit(sourceStart.media)
+    :AutoRender.upper(events,media+autoOffset)
    reset=false;lastTime=(mixClock()??nativeTime())+autoOffset
    schedule()
   }
   resetHits=()=>{
    if(source){source.onended=null;source.stop();source.disconnect();source=null}
-   origin=transition=null
+   origin=transition=sourceStart=null
    for(const node of pending.keys()){node.stop();node.disconnect()}
    pending.clear();reset=true
   }
@@ -881,14 +895,21 @@ async function auto(song,key,map){
     source.buffer=music;source.connect(audio.destination)
     source.playbackRate.value=rate()
     origin=when-at/rate()
+    sourceStart={when,media}
     source.start(when,at)
+    // The output timestamp still describes the old audio queue. Schedule only
+    // from the new music buffer offset, never from the earlier display clock.
+    cursor=firstHit(media)
+    reset=false
     useMixer(true)
    }
    const scale=1000*rate()
    const anchor=origin??(heard-media/scale)
    const t=(source?timeline(heard):media)+autoOffset
-   if(reset||t<lastTime-40||t-lastTime>250){
-    cursor=AutoRender.upper(events,t-1);reset=false
+   // Only streaming playback needs to infer seeks from the native clock.
+   // Decoded playback resets explicitly; output jitter must not replay queued hits.
+   if(!source&&(reset||t<lastTime-40||t-lastTime>250)){
+    cursor=firstHit(media);reset=false
    }
    lastTime=t
    const horizon=(now+.120-anchor)*scale+autoOffset

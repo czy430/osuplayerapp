@@ -72,6 +72,60 @@ check = """
  render(400)
  back()
  check(stage.hidden&&position()===1500,'exit and restore clock')
+ // Exercise the real Auto scheduler with a delayed output clock and deterministic transport.
+ const original={fetch,AudioContext,setInterval}
+ const realNow=performance.now
+ let tick,starts=[]
+ window.setInterval=(fn,ms,...args)=>ms===20?(tick=fn,0):original.setInterval(fn,ms,...args)
+ performance.now=()=>500
+ window.AudioContext=class {
+  constructor(){this.state='running';this.currentTime=1;this.outputLatency=.1;this.destination={}}
+  async resume(){}
+  close(){}
+  async decodeAudioData(bytes){return bytes.byteLength===8?{duration:60,music:true}:{}}
+  createGain(){return {gain:{},connect(){}}}
+  createBufferSource(){return {playbackRate:{setValueAtTime(){}},connect(){},disconnect(){},
+   start(when,at){this.when=when;this.at=at;starts.push(this)},stop(){this.stopped=true}}}
+ }
+ window.fetch=async path=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8),json:async()=>({
+  name:'Seek',samples:{pulse:'AA=='},images:{},colours:[],cs:4,ar:8,od:6,cursor:{},
+  objects:[960,999.5,1000,1030].map(t=>({x:100,y:100,t,end:t,kind:1,hits:[[100,['pulse']]]}))
+ })})
+ await auto({...current,duration:60},'seek')
+ check(mode==='Auto'&&tick,'scheduler ready')
+ let revision=0
+ for(const speed of [1,1.5,.75])for(const offset of [0,50,-30]){
+  autoOffset=offset
+  for(const start of [1001,1000,1020]){
+   const transport=playing=>sync(['1000',start-offset,60000,playing,playing,'',0,2,revision,speed])
+   revision++;transport(false)
+   check(starts.every(n=>n.stopped),'stale audio after pause')
+   starts=[];transport(true);tick()
+   const [music,...hits]=starts
+   check(music?.buffer.music&&Math.abs(music.at*1000-start+offset)<.001,'music anchor')
+   const expected=start===1000?[1000,1030]:[1030]
+   check(hits.length===expected.length,'extra/missing hits '+speed+'x at '+start+' got '+hits.length)
+   hits.forEach((hit,i)=>check(Math.abs(hit.when-music.when-(expected[i]-start)/1000/speed)<1e-6,'hit time'))
+   const count=starts.length
+   ctx.outputLatency=.19;tick();ctx.outputLatency=.1
+   check(starts.length===count,'clock jitter replay')
+   // A rate change can arrive while the newly scheduled music is still silent.
+   const nextSpeed=speed===1.5 ? .75 : 1.5
+   sync(['1000',start-offset,60000,true,true,'',0,2,revision,nextSpeed])
+   check(starts.filter(n=>!n.stopped&&!n.buffer.music).length===expected.length,'preroll requeue')
+  }
+ }
+ back();autoOffset=0
+ // Streaming has no buffer source. A transport revision still starts a new hit queue.
+ starts=[]
+ await auto({...current,duration:721},'seek')
+ sync(['1000',1001,800000,true,true,'',0,3,0,1])
+ tick()
+ check(starts.length===1&&!starts[0].buffer.music,'streaming hit boundary')
+ sync(['1000',1000,800000,true,true,'',0,3,1,1])
+ tick()
+ check(starts[0].stopped&&starts.length===3,'streaming backward seek')
+ back();performance.now=realNow;Object.assign(window,original)
  $('settingsBtn').click();check(settings.open,'settings')
  $('skip').value='15';$('skip').onchange();check(window.saved.skip===15,'persist')
  back();check(!settings.open,'close settings')
