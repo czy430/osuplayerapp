@@ -212,10 +212,12 @@ public final class Playback extends Service {
         update();
         final Remote server=remote;
         final String song=id;
+        final boolean streamAuto=auto&&!mixed;
         int g=generation;
         io.execute(()->{
             try{
                 Remote.Audio data=server.new Audio(song);
+                if(streamAuto)data.prepareStream();
                 main.post(()->{
                     if(g!=generation){data.close();return;}
                     source=data;

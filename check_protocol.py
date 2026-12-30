@@ -58,6 +58,8 @@ public class Probe {
             if(cached.local!=track||cached.getSize()!=1024000)throw new AssertionError("handoff");
         }
         try(Remote.Audio song=saved.new Audio("sample")){
+            song.prepareStream();
+            if(song.getSize()!=1024000)throw new AssertionError("unknown format");
             if(song.local!=null)throw new AssertionError("stale cache");
             for(int pos:new int[]{0,250000,570000,600,710000,900000}){
                 int count=song.readAt(pos,data,0,data.length);
@@ -65,7 +67,27 @@ public class Probe {
                 for(int j=0;j<count;j++)if(data[j]!=(byte)(pos+j))throw new AssertionError();
             }
         }
-        System.out.println("ORDER PIN PAIR RECONNECT RANGE CACHE PASS");
+        // A large ID3 tag and a coarse Info TOC must not affect CBR seeking.
+        try(Remote.Audio song=saved.new Audio("cbr")){
+            song.prepareStream();
+            if(song.getSize()!=384*2000)throw new AssertionError("CBR length");
+            for(int pos:new int[]{0,160000,480000,160000,900,767990}){
+                int n=song.readAt(pos,data,0,data.length);
+                if(n<=0||pos+n>song.getSize())throw new AssertionError("CBR bounds");
+                for(int j=0;j<n;j++){
+                    int at=pos+j;
+                    if(at%384>=4&&data[j]!=(byte)at)throw new AssertionError("CBR offset");
+                }
+            }
+            if(song.readAt(song.getSize(),data,0,1)!=-1)throw new AssertionError("CBR EOF");
+        }
+        for(String id:new String[]{"xing","broken","variable"}){
+            try(Remote.Audio song=saved.new Audio(id)){
+                song.prepareStream();
+                if(song.getSize()!=song.size)throw new AssertionError("unexpected CBR "+id);
+            }
+        }
+        System.out.println("ORDER PIN PAIR RECONNECT RANGE CACHE MP3 PASS");
     }
 }
 """
@@ -81,12 +103,31 @@ public class WebResourceResponse {
  public WebResourceResponse(String type,String charset,int status,String msg,java.util.Map<String,String> headers,java.io.InputStream in){data=in;}
 }''')
         (d/'Probe.java').write_text(java)
-        subprocess.run(['javac','-encoding','UTF-8','-d',tmp,str(here/'src/Remote.java'),
+        subprocess.run(['javac','-encoding','UTF-8','-d',tmp,str(here/'src/Remote.java'),str(here/'src/Mp3Frames.java'),
                         str(here/'src/VisualCache.java'),str(here/'src/PlayOrder.java'),'WebResourceResponse.java','Build.java','MediaDataSource.java','Probe.java'],cwd=tmp,check=True)
         audio=d/'sample.mp3'
         audio.write_bytes(bytes(range(256))*4000)
         index=d/'index.js'
-        index.write_text('window.osuLibrary='+json.dumps(dict(songs=[dict(id='sample',audio=audio.as_uri())])))
+        songs=[dict(id='sample',audio=audio.as_uri())]
+        # 48 kHz MPEG-1 Layer III at 128 kbps. No copyrighted fixtures.
+        import struct
+        head=bytes.fromhex('fffb9400')
+        payload=bytearray(bytes(range(256))*3000)
+        for at in range(0,len(payload),384):
+            payload[at:at+4]=head
+        for name in ('cbr','xing','broken','variable'):
+            header=bytearray(384)
+            header[:4]=head
+            struct.pack_into('>4sIII',header,36,b'Xing' if name=='xing' else b'Info',
+                             15,2000,384*2001+(100 if name=='broken' else 0))
+            body=payload.copy()
+            if name=='variable':
+                body[386]=0xb4
+            track=d/(name+'.mp3')
+            tag=b'ID3'+bytes([4,0,0,0,16,0,0])+bytes(262144)
+            track.write_bytes(tag+header+body+bytes(128))
+            songs.append(dict(id=name,audio=track.as_uri()))
+        index.write_text('window.osuLibrary='+json.dumps(dict(songs=songs)))
         with patch.multiple(library,CACHE=d,INDEX=index,ROOT_REAL=d.resolve()):
             service=mobile.Mobile()
             service.directory.mkdir()

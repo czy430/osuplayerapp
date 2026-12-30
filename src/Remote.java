@@ -154,8 +154,20 @@ final class Remote {
                 if(size<=0)throw new IOException();
             }finally{c.disconnect();}
         }
-        public long getSize(){return size;}
+        private Mp3Frames frames;
+        void prepareStream() throws IOException {
+            if(local==null)frames=Mp3Frames.detect(this::readRaw,size);
+        }
+        public long getSize(){return frames==null?size:frames.length;}
         public synchronized int readAt(long at,byte[] dst,int offset,int len) throws IOException {
+            if(frames!=null&&len>0){
+                if(at<0||at>=frames.length)return -1;
+                len=(int)Math.min(len,frames.length-at);
+                at+=frames.offset;
+            }
+            return readRaw(at,dst,offset,len);
+        }
+        private int readRaw(long at,byte[] dst,int offset,int len) throws IOException {
             if(len==0)return 0;
             if(closed||at>=size||at<0)return -1;
             if(local!=null){
