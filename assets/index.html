@@ -1,0 +1,80 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'">
+<title>osu!player</title><link rel="stylesheet" href="mobile.css"></head>
+<body>
+<section id="login">
+ <div class="logo">▶</div>
+ <h1>osu!<em>player</em></h1>
+ <p>连接你的电脑曲库</p>
+ <label>电脑 IPv4 与端口<input id="host" placeholder="10.0.0.2:17832" type="url" autocomplete="off"></label>
+ <label>首次配对 · 证书指纹<input id="pin" placeholder="电脑显示的 16 位字符" maxlength="19" autocomplete="off"></label>
+ <button class="accent" id="connect">连接电脑</button>
+ <p id="status">在电脑的「设置 → 手机」开启服务模式。请先连接同一 VPN 或局域网。</p>
+</section>
+<main hidden id="home">
+ <header><h2>osu!<em>player</em></h2><span id="count"></span><button id="random">换一首</button><button id="settingsBtn" class="subtle">设置</button></header>
+ <article id="card"><div id="cover"></div><div class="info">
+ <button id="heart" aria-label="收藏歌曲">♡</button><small id="artist"></small><h2 id="title">选择歌曲</h2>
+ <div class="row"><button id="cinema">Cinema</button><button id="auto">Auto</button><button id="version" hidden>版本</button></div></div></article>
+ <div id="tools">
+  <div class="row"><input type="search" id="search" placeholder="搜索歌名、歌手、难度、来源或标签"><button id="locate" aria-label="定位当前歌曲">定位</button></div>
+  <div class="row filters"><button id="scopeBtn" aria-haspopup="dialog">全部歌曲</button><button id="sortBtn" aria-haspopup="dialog">谱面顺序</button>
+  <select hidden id="scope"  aria-label="筛选"><option value="">全部歌曲</option><option value="liked">我的收藏</option><option value="mv">MV</option><option value="auto">Auto</option></select>
+  <select hidden id="sort" aria-label="排序"><option value="">谱面顺序</option><option value="Title">歌曲名称</option><option value="Artist">歌手名称</option><option value="romanTitle">罗马音 · 歌名</option><option value="romanArtist">罗马音 · 歌手</option><option value="bpm">BPM 升序</option><option value="shortest">时长 · 短到长</option><option value="longest">时长 · 长到短</option></select>
+  <button id="language">原文</button></div>
+ </div>
+ <div id="list"><div id="space"></div></div>
+</main>
+<section hidden id="stage"><img id="still"><video muted playsinline id="movie"></video><canvas id="sb"></canvas><canvas id="objects"></canvas><button id="close">‹ 返回</button><span id="mode"></span><output id="feedback" hidden></output></section>
+<footer hidden id="bar">
+ <div class="row"><small id="elapsed">0:00</small><input type="range" id="seek" min="0" max="1" value="0"><small id="total">0:00</small></div>
+ <div class="row transport"><button id="order"></button><button id="prev" aria-label="上一首">❙◀</button><button id="toggle" class="accent">▶</button><button id="next" aria-label="下一首">▶❙</button><button id="tune">1×</button></div>
+</footer>
+<dialog id="menu"><div class="row"><h2 id="menuTitle"></h2><button class="subtle" id="dismissMenu">完成</button></div><div id="menuRows"></div></dialog>
+<dialog id="details"><div class="row"><h2>歌曲详情</h2><button class="subtle" id="doneDetails">返回</button></div>
+ <h2 id="detailTitle"></h2><p id="detailArtist"></p><dl id="facts"></dl><div class="row"><button class="accent" id="playDetail">播放这首</button><button id="addLocal">加入歌单</button></div></dialog>
+<dialog id="editLists"><div class="row"><h2>手机歌单</h2><button class="subtle" id="closeLists">完成</button></div>
+<p id="listSong"></p><div class="row"><input id="newName" maxlength="48" placeholder="新歌单名称"><button id="createList">新建并加入</button></div>
+<p id="listError" role="status"></p><div id="membership"></div></dialog>
+<dialog id="tuning"><div class="row"><h2>音乐与 Cinema</h2><button id="tuneDone" class="subtle">完成</button></div>
+ <label class="calibrate">播放速度 · <output id="speedLabel"></output><input type="range" min="50" max="200" step="5" id="speed"></label>
+ <div id="rates" class="row"></div>
+ <label class="calibrate">音高 · <output id="toneLabel"></output><input type="range" min="-12" max="12" step="1" id="tone"></label>
+ <label class="switch">音高随速度变化<input type="checkbox" id="follow"></label>
+ <p>Auto 使用独立的 Mod 设置。</p><button id="resetTune">恢复原速原调</button></dialog>
+<dialog id="picker"><div class="row"><h2>Auto · Standard</h2><button id="dismiss">取消</button></div><div class="row modHeading"><b>Mods</b><button class="subtle" id="clearMods">清空</button></div>
+ <div id="modGrid"></div>
+ <label id="mirrorRow" hidden>镜像方向<select id="mirrorAxis"><option value="x">左右</option><option value="y">上下</option><option value="xy">双轴</option></select></label>
+ <p id="ratingNote"></p><div id="maps"></div></dialog>
+<dialog id="versions">
+ <div class="row"><h2>选择版本</h2><button class="subtle" id="cancelVersion">返回</button></div>
+ <p id="versionTitle"></p><div id="choices"></div>
+</dialog>
+<dialog id="settings">
+ <div class="row"><h2>设置</h2><button class="subtle" id="done">完成</button></div>
+ <h3>全屏手势</h3>
+ <section>
+  <label>双击跳转<select id="skip"><option value="5">5 秒</option><option value="10">10 秒</option><option value="15">15 秒</option><option value="30">30 秒</option></select></label>
+  <label>长按加速<select id="boost"><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
+ </section>
+ <p>左侧双击快退，右侧双击快进。长按加速，松开恢复。单击暂停或继续。</p>
+ <h3>Auto</h3>
+ <section>
+  <label class="switch">播放故事板<input id="story" type="checkbox"></label>
+  <label class="switch">播放视频<input id="video" type="checkbox"></label>
+  <label class="calibrate">光标大小 · <output id="cursorLabel"></output><input type="range" min="50" max="250" step="5" id="cursor"></label>
+  <label class="calibrate">击打音量 · <output id="hitLabel"></output><input id="hit" type="range" min="0" max="100" step="5"></label>
+  <label class="calibrate">背景暗化 · <output id="shadeLabel"></output><input id="shade" type="range" min="0" max="100" step="5"></label>
+ <label class="calibrate">画面与击打音效 · <output id="offsetLabel"></output>
+<input type="range" min="-300" max="300" step="5" id="offset" value="0">
+<small>向左延后，向右提前。音乐进度不变。</small></label>
+ </section>
+ <h3>本地缓存</h3><section><div class="row"><span id="cacheLabel">视频与故事板</span><button id="clearCache">清理缓存</button></div></section>
+ <p>首次观看会先缓存画面。清理后再次观看需重新下载，收藏和配对信息会保留。</p>
+ <h3>连接</h3>
+ <section><div class="row"><span id="address"></span><button id="leave">断开连接</button></div></section>
+</dialog>
+<div hidden id="toast"></div>
+<script src="web/storyboard.js"></script><script src="web/auto-mods.js"></script><script src="web/auto-render.js"></script><script src="mobile.js"></script>
+</body></html>
